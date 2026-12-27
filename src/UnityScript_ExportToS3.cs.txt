@@ -1,0 +1,65 @@
+// REFERENCE ONLY - how the demo maps to the OnBase Unity workflow script.
+// Not compiled in this repo (needs Hyland.Unity.dll from your OnBase install).
+// Saved as .txt so the demo project does not try to build it.
+//
+// OnBase Unity scripts usually target .NET Framework, so the AWS SDK
+// has synchronous methods (PutObject) - no async/await needed.
+// Compare with GLUA SPFD_bot_Q "Export to S3" before using.
+
+using System;
+using Amazon;
+using Amazon.Runtime;
+using Amazon.S3;
+using Amazon.S3.Model;
+using Hyland.Unity;
+
+public class PfpExportToS3 : IWorkflowScript
+{
+    public void OnWorkflowScriptExecute(Application app, WorkflowEventArgs args)
+    {
+        // OnBase side: NO login. The workflow session is already open.
+        Document doc = args.Document;
+
+        try
+        {
+            // STEP 1 - config (read the same way the GL Life Claims script does)
+            string accessKey = "<from secure config>";
+            string secretKey = "<from secure config>";
+            string bucket    = "<PFP bucket from program team>";
+            string prefix    = "<PFP path prefix>";
+            RegionEndpoint region = RegionEndpoint.USEast1;   // confirm
+
+            // STEP 2 - AWS authentication
+            var creds = new BasicAWSCredentials(accessKey, secretKey);
+
+            // STEP 5 - get the document from OnBase and upload it
+            Rendition rend = doc.DefaultRenditionOfLatestRevision;
+            using (PageData pd = app.Core.Retrieval.Native.GetDocument(rend))
+            using (var s3 = new AmazonS3Client(creds, region))
+            {
+                string key = string.Format("{0}/{1}.{2}", prefix, doc.ID, pd.Extension);
+                var put = new PutObjectRequest
+                {
+                    BucketName  = bucket,
+                    Key         = key,
+                    InputStream = pd.Stream,
+                };
+                s3.PutObject(put);
+
+                args.PropertyBag.Set("S3Key", key);   // optional, for later steps/logging
+                app.Diagnostics.Write("PFP export OK: " + doc.ID + " -> " + key);
+            }
+            args.ScriptResult = true;
+        }
+        catch (AmazonServiceException ex)
+        {
+            app.Diagnostics.Write("PFP export FAILED " + doc.ID + ": " + ex.ErrorCode + " " + ex.Message);
+            args.ScriptResult = false;   // workflow can route FALSE to an error queue
+        }
+        catch (Exception ex)
+        {
+            app.Diagnostics.Write("PFP export FAILED " + doc.ID + ": " + ex.Message);
+            args.ScriptResult = false;
+        }
+    }
+}
