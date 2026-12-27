@@ -1,0 +1,19 @@
+{
+  "name": "PFP S3 Auth Demo",
+  "image": "mcr.microsoft.com/devcontainers/dotnet:1-8.0",
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": {},
+    "ghcr.io/devcontainers/features/aws-cli:1": {}
+  },
+  "postCreateCommand": "pip install --user 'moto[server]' && dotnet restore src/PfpS3Demo",
+  "postStartCommand": "bash scripts/start-fake-s3.sh",
+  "forwardPorts": [5000],
+  "containerEnv": {
+    "AWS_ACCESS_KEY_ID": "AKIAPFPDEMO000000001",
+    "AWS_SECRET_ACCESS_KEY": "pfpDemoSecretKey/NotReal/0000000000000",
+    "AWS_REGION": "us-east-1",
+    "AWS_ENDPOINT_URL": "http://localhost:5000",
+    "PFP_BUCKET": "pfp-demo-bucket",
+    "PFP_PREFIX": "pfp/inbound"
+  }
+}
